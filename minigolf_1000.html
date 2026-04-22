@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Mini Golf 3D — 1000 Levels</title>
+<style>
+:root {
+  --green: #00e676;
+  --gold: #ffd700;
+  --dark: #071207;
+  --card: rgba(0,0,0,0.7);
+  --border: rgba(255,255,255,0.12);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#071207; overflow:hidden; font-family:'Segoe UI',sans-serif; touch-action:none; user-select:none; }
+
+/* ── SCREENS ── */
+.screen { position:fixed; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .35s, transform .35s; }
+.screen.hidden { opacity:0; pointer-events:none; transform:scale(0.97); }
+
+/* ── MAIN MENU ── */
+#screen-menu {
+  background: radial-gradient(ellipse at 50% 30%, #0d2e0d 0%, #071207 70%);
+}
+#menu-bg-canvas { position:absolute; inset:0; z-index:0; }
+.menu-content { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:0; }
+.menu-logo { font-size:clamp(36px,8vw,72px); font-weight:900; color:#fff; letter-spacing:4px; text-shadow:0 0 40px #00e676aa, 0 4px 0 #00000080; margin-bottom:4px; }
+.menu-logo span { color:#00e676; }
+.menu-sub { font-size:14px; color:#5a8a5a; letter-spacing:4px; text-transform:uppercase; margin-bottom:48px; }
+.menu-btn {
+  width:260px; padding:16px 0; border-radius:14px; font-size:18px; font-weight:700;
+  cursor:pointer; border:none; margin-bottom:14px; transition:transform .15s, box-shadow .15s; letter-spacing:1px;
+}
+.menu-btn:hover { transform:scale(1.04); }
+#btn-play { background:linear-gradient(135deg,#00e676,#00b348); color:#000; box-shadow:0 8px 30px #00e67650; }
+#btn-levels { background:rgba(255,255,255,0.08); color:#fff; border:1px solid rgba(255,255,255,0.2); }
+#btn-howto { background:rgba(255,255,255,0.05); color:#aaa; border:1px solid rgba(255,255,255,0.1); }
+.menu-version { position:absolute; bottom:20px; color:#2a4a2a; font-size:12px; letter-spacing:2px; }
+
+/* ── LEVEL SELECT ── */
+#screen-levels { background:radial-gradient(ellipse at 50% 20%,#0d2e0d,#071207 60%); overflow:hidden; }
+.levels-header { position:relative; z-index:1; width:100%; max-width:700px; padding:20px 20px 0; display:flex; align-items:center; gap:12px; }
+.back-btn { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:10px; padding:8px 16px; font-size:13px; cursor:pointer; }
+.back-btn:hover { background:rgba(255,255,255,0.15); }
+.levels-title { font-size:22px; font-weight:800; color:#fff; flex:1; }
+.levels-progress-txt { font-size:13px; color:#00e676; }
+.levels-scroll { width:100%; max-width:700px; flex:1; overflow-y:auto; padding:16px 20px 30px; position:relative; z-index:1; }
+.levels-scroll::-webkit-scrollbar { width:4px; }
+.levels-scroll::-webkit-scrollbar-thumb { background:#1a4a1a; border-radius:4px; }
+.world-section { margin-bottom:28px; }
+.world-label { font-size:11px; font-weight:700; letter-spacing:3px; color:#00e676; text-transform:uppercase; margin-bottom:10px; padding:6px 10px; background:rgba(0,230,118,0.07); border-radius:8px; border-left:3px solid #00e676; }
+.level-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(72px,1fr)); gap:8px; }
+.level-cell {
+  aspect-ratio:1; border-radius:12px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; cursor:pointer; font-size:13px;
+  font-weight:700; transition:transform .12s, box-shadow .12s; position:relative; border:1.5px solid transparent;
+}
+.level-cell.locked { background:rgba(255,255,255,0.04); color:#2a3a2a; border-color:rgba(255,255,255,0.06); cursor:default; }
+.level-cell.unlocked { background:rgba(0,230,118,0.1); color:#ccc; border-color:rgba(0,230,118,0.2); }
+.level-cell.unlocked:hover { transform:scale(1.08); box-shadow:0 4px 16px #00e67630; }
+.level-cell.completed { background:rgba(0,230,118,0.18); color:#00e676; border-color:#00e67650; }
+.level-cell.current { background:rgba(0,230,118,0.28); color:#fff; border-color:#00e676; box-shadow:0 0 16px #00e67640; }
+.level-cell .lc-num { font-size:15px; font-weight:800; }
+.level-cell .lc-star { font-size:10px; margin-top:1px; color:#ffd700; }
+.level-cell .lock-ico { font-size:16px; }
+
+/* ── HOW TO PLAY ── */
+#screen-howto { background:#071207; }
+.howto-content { max-width:500px; padding:30px 24px; position:relative; z-index:1; width:100%; }
+.howto-title { font-size:28px; font-weight:900; color:#fff; margin-bottom:24px; text-align:center; }
+.howto-item { display:flex; gap:14px; margin-bottom:20px; align-items:flex-start; }
+.howto-icon { font-size:32px; flex-shrink:0; }
+.howto-text h3 { font-size:16px; color:#fff; margin-bottom:4px; }
+.howto-text p { font-size:13px; color:#7a9a7a; line-height:1.5; }
+
+/* ── GAME SCREEN ── */
+#screen-game { background:#071207; padding:0; }
+#canvas-container { width:100%; height:100%; position:relative; }
+#game-canvas { display:block; width:100%; height:100%; }
+
+/* ── GAME UI ── */
+#game-ui { position:absolute; inset:0; pointer-events:none; z-index:10; }
+#top-bar { position:absolute; top:14px; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; }
+.stat-box { background:rgba(0,0,0,0.7); border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:7px 16px; color:#fff; text-align:center; backdrop-filter:blur(8px); }
+.stat-label { font-size:9px; color:#888; text-transform:uppercase; letter-spacing:1px; }
+.stat-value { font-size:20px; font-weight:800; color:#fff; line-height:1.15; }
+#hole-name-bar { position:absolute; top:86px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.6); border-radius:20px; padding:5px 18px; color:#00e676; font-size:12px; font-weight:700; letter-spacing:2px; backdrop-filter:blur(6px); border:1px solid rgba(0,230,118,0.2); white-space:nowrap; }
+#wind-box { position:absolute; top:14px; right:14px; background:rgba(0,0,0,0.7); border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:7px 12px; color:#fff; text-align:center; backdrop-filter:blur(8px); min-width:66px; }
+.wind-label { font-size:9px; color:#888; text-transform:uppercase; letter-spacing:1px; }
+#wind-arrow { font-size:20px; display:block; }
+#wind-speed { font-size:12px; color:#7fbfff; font-weight:700; }
+#menu-back-btn { position:absolute; top:14px; left:14px; background:rgba(0,0,0,0.7); border:1px solid rgba(255,255,255,0.12); color:#fff; border-radius:10px; padding:8px 14px; font-size:12px; cursor:pointer; pointer-events:all; backdrop-filter:blur(6px); }
+#menu-back-btn:hover { background:rgba(255,255,255,0.12); }
+#power-container { position:absolute; bottom:38px; left:50%; transform:translateX(-50%); width:220px; opacity:0; transition:opacity .2s; }
+#power-container.visible { opacity:1; }
+#power-label { color:#fff; text-align:center; font-size:10px; letter-spacing:2px; margin-bottom:5px; text-transform:uppercase; }
+#power-track { width:100%; height:13px; background:rgba(0,0,0,0.5); border-radius:7px; border:1px solid rgba(255,255,255,0.18); overflow:hidden; }
+#power-fill { height:100%; width:0%; border-radius:7px; background:linear-gradient(90deg,#00e676,#ffeb3b,#f44336); transition:width .04s linear; }
+#restart-btn { position:absolute; bottom:38px; right:16px; background:rgba(0,0,0,0.7); border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:10px; padding:9px 16px; font-size:12px; cursor:pointer; pointer-events:all; backdrop-filter:blur(6px); }
+#restart-btn:hover { background:rgba(255,255,255,0.12); }
+#arrow-canvas { position:absolute; inset:0; pointer-events:none; z-index:11; }
+
+/* ── HOLE COMPLETE OVERLAY ── */
+#hole-complete { position:absolute; inset:0; background:rgba(0,0,0,0.78); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:20; opacity:0; pointer-events:none; transition:opacity .4s; }
+#hole-complete.show { opacity:1; pointer-events:all; }
+#hc-emoji { font-size:56px; margin-bottom:8px; animation:bounceIn .5s ease; }
+@keyframes bounceIn { 0%{transform:scale(0.5);opacity:0} 70%{transform:scale(1.15)} 100%{transform:scale(1);opacity:1} }
+#hc-title { font-size:36px; font-weight:900; color:#00e676; letter-spacing:3px; text-shadow:0 0 30px #00e676; }
+#hc-score { font-size:18px; color:#fff; margin:8px 0 6px; }
+#hc-rating { font-size:22px; color:#ffd700; margin-bottom:24px; }
+.hc-btns { display:flex; gap:12px; }
+.hc-btn { border:none; border-radius:12px; padding:13px 32px; font-size:16px; font-weight:700; cursor:pointer; transition:transform .12s; }
+.hc-btn:hover { transform:scale(1.05); }
+#hc-next { background:#00e676; color:#000; }
+#hc-menu { background:rgba(255,255,255,0.1); color:#fff; border:1px solid rgba(255,255,255,0.2); }
+
+/* ── ALL CLEAR OVERLAY ── */
+#all-clear { position:absolute; inset:0; background:rgba(0,0,0,0.88); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:20; opacity:0; pointer-events:none; transition:opacity .4s; }
+#all-clear.show { opacity:1; pointer-events:all; }
+.ac-trophy { font-size:72px; margin-bottom:12px; animation:bounceIn .6s ease; }
+#ac-title { font-size:38px; font-weight:900; color:#ffd700; letter-spacing:3px; text-shadow:0 0 40px #ffd700; }
+#ac-sub { font-size:16px; color:#aaa; margin:8px 0 24px; }
+#ac-main-btn { background:#ffd700; color:#000; border:none; border-radius:12px; padding:14px 40px; font-size:18px; font-weight:700; cursor:pointer; }
+
+/* ── WORLD BADGE ── */
+#world-badge { position:absolute; bottom:38px; left:16px; background:rgba(0,0,0,0.7); border-radius:10px; padding:7px 12px; border:1px solid rgba(255,255,255,0.1); backdrop-filter:blur(6px); }
+#world-badge .wb-label { font-size:9px; color:#888; letter-spacing:1px; text-transform:uppercase; }
+#world-badge .wb-name { font-size:13px; color:#fff; font-weight:700; }
+</style>
+</head>
+<body>
+
+<!-- ═══ MAIN MENU ═══ -->
+<div id="screen-menu" class="screen">
+  <canvas id="menu-bg-canvas"></canvas>
+  <div class="menu-content">
+    <div class="menu-logo">MINI<span>GOLF</span></div>
+    <div class="menu-sub">3D · 1000 Levels</div>
+    <button class="menu-btn" id="btn-play">⛳ PLAY</button>
+    <button class="menu-btn" id="btn-levels">🗺️ SELECT LEVEL</button>
+    <button class="menu-btn" id="btn-howto">❓ HOW TO PLAY</button>
+  </div>
+  <div class="menu-version">v2.0 · MINI GOLF 3D</div>
+</div>
+
+<!-- ═══ LEVEL SELECT ═══ -->
+<div id="screen-levels" class="screen hidden">
+  <div class="levels-header">
+    <button class="back-btn" id="ls-back">← Back</button>
+    <div class="levels-title">Select Hole</div>
+    <div class="levels-progress-txt" id="ls-progress">0 / 1000</div>
+  </div>
+  <div class="levels-scroll" id="levels-scroll"></div>
+</div>
+
+<!-- ═══ HOW TO PLAY ═══ -->
+<div id="screen-howto" class="screen hidden">
+  <div class="howto-content">
+    <div class="howto-title">How to Play</div>
+    <div class="howto-item">
+      <div class="howto-icon">👆</div>
+      <div class="howto-text"><h3>Drag to Aim</h3><p>Press and drag on the screen to set your aim direction. The arrow shows where the ball will go.</p></div>
+    </div>
+    <div class="howto-item">
+      <div class="howto-icon">💪</div>
+      <div class="howto-text"><h3>Drag Distance = Power</h3><p>Longer drag = more power. Watch the power bar at the bottom fill up.</p></div>
+    </div>
+    <div class="howto-item">
+      <div class="howto-icon">🏌️</div>
+      <div class="howto-text"><h3>Release to Shoot</h3><p>Let go to launch the ball. Hit the flagged hole to complete each level!</p></div>
+    </div>
+    <div class="howto-item">
+      <div class="howto-icon">🌬️</div>
+      <div class="howto-text"><h3>Watch the Wind</h3><p>Higher levels have strong wind. Adjust your aim accordingly.</p></div>
+    </div>
+    <div class="howto-item">
+      <div class="howto-icon">⭐</div>
+      <div class="howto-text"><h3>Score System</h3><p>Hole-in-One → Eagle → Birdie → Par → Bogey. Fewer shots = better stars!</p></div>
+    </div>
+    <button class="menu-btn" id="howto-back" style="width:100%;margin-top:8px;background:rgba(255,255,255,0.08);color:#fff;border:1px solid rgba(255,255,255,0.15);">← Back</button>
+  </div>
+</div>
+
+<!-- ═══ GAME ═══ -->
+<div id="screen-game" class="screen hidden">
+  <div id="canvas-container">
+    <canvas id="game-canvas"></canvas>
+    <canvas id="arrow-canvas"></canvas>
+    <div id="game-ui">
+      <div id="top-bar">
+        <div class="stat-box"><div class="stat-label">Hole</div><div class="stat-value" id="ui-level">1</div></div>
+        <div class="stat-box"><div class="stat-label">Par</div><div class="stat-value" id="ui-par">3</div></div>
+        <div class="stat-box"><div class="stat-label">Shots</div><div class="stat-value" id="ui-shots">0</div></div>
+      </div>
+      <div id="hole-name-bar">HOLE 1</div>
+      <div id="wind-box">
+        <div class="wind-label">Wind</div>
+        <span id="wind-arrow">→</span>
+        <div id="wind-speed">0 mph</div>
+      </div>
+      <button id="menu-back-btn">☰ Menu</button>
+      <div id="power-container">
+        <div id="power-label">Power</div>
+        <div id="power-track"><div id="power-fill"></div></div>
+      </div>
+      <div id="world-badge"><div class="wb-label">World</div><div class="wb-name" id="wb-name">Meadows</div></div>
+      <button id="restart-btn">↺</button>
+      <div id="hole-complete">
+        <div id="hc-emoji">⛳</div>
+        <div id="hc-title">HOLE IN!</div>
+        <div id="hc-score"></div>
+        <div id="hc-rating"></div>
+        <div class="hc-btns">
+          <button class="hc-btn" id="hc-next">Next →</button>
+          <button class="hc-btn" id="hc-menu">Menu</button>
+        </div>
+      </div>
+      <div id="all-clear">
+        <div class="ac-trophy">🏆</div>
+        <div id="ac-title">ALL 1000 CLEARED!</div>
+        <div id="ac-sub"></div>
+        <button id="ac-main-btn">Back to Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const CANNON = await import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js');
+
+// ════════════════════════════════════════════════════════════
+//  SAVE SYSTEM
+// ════════════════════════════════════════════════════════════
+const Save = {
+  key:'mg3d_save',
+  data:{ unlockedUp:1, scores:{}, totalShots:0 },
+  load(){ try{ const d=localStorage.getItem(this.key); if(d)this.data=JSON.parse(d); }catch(e){} },
+  save(){ try{ localStorage.setItem(this.key,JSON.stringify(this.data)); }catch(e){} },
+  unlock(n){ if(n>this.data.unlockedUp){ this.data.unlockedUp=n; this.save(); } },
+  setScore(n,s){ if(!this.data.scores[n]||s<this.data.scores[n]){ this.data.scores[n]=s; this.save(); } },
+  getScore(n){ return this.data.scores[n]||null; },
+  isUnlocked(n){ return n<=this.data.unlockedUp; },
+  isCompleted(n){ return !!this.data.scores[n]; }
+};
+Save.load();
+
+// ════════════════════════════════════════════════════════════
+//  WORLD THEMES  (every 100 levels = 1 world)
+// ════════════════════════════════════════════════════════════
+const WORLDS = [
+  { name:'Meadows',    floorColor:0x2d7a2d, wallColor:0xc8a46e, obstColor:0xe05020, sky:0x0d1a0d },
+  { name:'Desert',     floorColor:0xb8953a, wallColor:0xd4824a, obstColor:0xcc5500, sky:0x1a1005 },
+  { name:'Arctic',     floorColor:0x9bd4e8, wallColor:0xc8dde8, obstColor:0x4a8aaa, sky:0x071020 },
+  { name:'Volcano',    floorColor:0x3a1a08, wallColor:0x8a3010, obstColor:0xff5500, sky:0x150508 },
+  { name:'Jungle',     floorColor:0x1a5a1a, wallColor:0x2a7a2a, obstColor:0x8a6020, sky:0x071007 },
+  { name:'Night City', floorColor:0x151520, wallColor:0x303048, obstColor:0x8844cc, sky:0x05050f },
+  { name:'Candy',      floorColor:0xf06090, wallColor:0xf0b030, obstColor:0x50d0f0, sky:0x1a0510 },
+  { name:'Crystal',    floorColor:0x204060, wallColor:0x406080, obstColor:0x80c0ff, sky:0x020810 },
+  { name:'Lava',       floorColor:0x400800, wallColor:0x802000, obstColor:0xff8800, sky:0x120300 },
+  { name:'Space',      floorColor:0x0a0a20, wallColor:0x202040, obstColor:0x00ffcc, sky:0x010108 }
+];
+
+// ════════════════════════════════════════════════════════════
+//  PROCEDURAL LEVEL GENERATOR
+// ════════════════════════════════════════════════════════════
+function seededRand(seed) {
+  let s = seed;
+  return () => { s = (s * 16807 + 0) % 2147483647; return (s - 1) / 2147483646; };
+}
+
+function generateLevel(idx) {
+  const n = idx + 1; // 1-based
+  const rng = seededRand(n * 73856093 ^ n * 19349663 ^ n * 83492791);
+  const world = WORLDS[Math.floor(idx / 100)];
+  const worldIdx = Math.floor(idx / 100);
+
+  // Difficulty ramps up per world
+  const diff = Math.min((n - 1) / 999, 1);
+  const localDiff = ((n - 1) % 100) / 99;
+
+  // Course dimensions scale with difficulty
+  const fw = 18 + Math.floor(localDiff * 18);  // 18–36
+  const fd = 6  + Math.floor(localDiff * 8);   // 6–14
+
+  // Layout patterns cycle through 8 types
+  const pattern = (n - 1) % 8;
+
+  // Start / end positions
+  const margin = 2.5;
+  const ballStart = { x: -(fw/2 - margin), z: (rng() - 0.5) * (fd - 3) };
+  const holePos   = { x:  (fw/2 - margin), z: (rng() - 0.5) * (fd - 3) };
+
+  // Par
+  const basePar = 2 + Math.floor(localDiff * 5);
+  const par = Math.max(2, Math.min(7, basePar));
+
+  // Wind (gets stronger with diff)
+  const windStr = diff * 1.2;
+  const windAngle = rng() * Math.PI * 2;
+  const wind = { x: Math.cos(windAngle) * windStr * rng(), z: Math.sin(windAngle) * windStr * rng() };
+
+  // Walls
+  const walls = [];
+  const maxWalls = Math.floor(localDiff * 5);
+  const numWalls = pattern < 4 ? Math.min(maxWalls, Math.floor(rng() * (maxWalls + 1))) : 0;
+  for (let i = 0; i < numWalls; i++) {
+    const wx = (rng() - 0.5) * (fw - 4);
+    const wz = (rng() - 0.5) * (fd - 2);
+    const isH = rng() > 0.5;
+    const wlen = 2 + rng() * 5;
+    const ww = isH ? wlen : 1.0 + rng() * 0.5;
+    const wd = isH ? 1.0 + rng() * 0.5 : wlen;
+    // Don't block start/end
+    const dStart = Math.hypot(wx - ballStart.x, wz - ballStart.z);
+    const dHole  = Math.hypot(wx - holePos.x, wz - holePos.z);
+    if (dStart > 3 && dHole > 3) walls.push({ x: wx, z: wz, w: ww, d: wd, h: 1.0 + rng()*0.4 });
+  }
+
+  // Obstacles (cylinders)
+  const obstacles = [];
+  const maxObs = Math.floor(localDiff * 6);
+  const numObs = pattern >= 4 ? Math.min(maxObs, Math.floor(rng() * (maxObs + 1))) : Math.floor(rng() * 2);
+  for (let i = 0; i < numObs; i++) {
+    const ox = (rng() - 0.5) * (fw - 4);
+    const oz = (rng() - 0.5) * (fd - 2);
+    const dStart = Math.hypot(ox - ballStart.x, oz - ballStart.z);
+    const dHole  = Math.hypot(ox - holePos.x,  oz - holePos.z);
+    if (dStart > 2.5 && dHole > 2.5) obstacles.push({ x: ox, z: oz, r: 0.4 + rng() * 0.6 });
+  }
+
+  // Special: zigzag walls for mid-difficulty
+  if (pattern === 6 && localDiff > 0.4) {
+    const steps = 2 + Math.floor(localDiff * 3);
+    const stepX = fw / (steps + 1);
+    for (let i = 1; i <= steps; i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      walls.push({ x: -fw/2 + stepX*i, z: side * (fd/4), w: 1.2, d: fd/2 + 1, h: 1.1 });
+    }
+  }
+
+  return {
+    idx, n, world, worldIdx, par, wind,
+    ballStart, holePos,
+    floor: { w: fw, d: fd },
+    floorOffset: { x: 0, z: 0 },
+    walls, obstacles,
+    name: `HOLE ${n} — ${world.name.toUpperCase()}`
+  };
+}
+
+// ════════════════════════════════════════════════════════════
+//  MENU BACKGROUND ANIMATION
+// ════════════════════════════════════════════════════════════
+const menuCanvas = document.getElementById('menu-bg-canvas');
+const mCtx = menuCanvas.getContext('2d');
+let menuParticles = [];
+function initMenuBg() {
+  menuCanvas.width = window.innerWidth;
+  menuCanvas.height = window.innerHeight;
+  menuParticles = Array.from({length:60}, () => ({
+    x: Math.random() * menuCanvas.width,
+    y: Math.random() * menuCanvas.height,
+    r: Math.random() * 2 + 0.5,
+    vx: (Math.random()-.5)*0.4, vy: (Math.random()-.5)*0.4,
+    a: Math.random()
+  }));
+}
+function animMenuBg() {
+  if (document.getElementById('screen-menu').classList.contains('hidden')) { requestAnimationFrame(animMenuBg); return; }
+  mCtx.clearRect(0, 0, menuCanvas.width, menuCanvas.height);
+  for (const p of menuParticles) {
+    p.x += p.vx; p.y += p.vy; p.a = Math.sin(Date.now()*0.001 + p.x) * 0.5 + 0.5;
+    if (p.x < 0) p.x = menuCanvas.width; if (p.x > menuCanvas.width) p.x = 0;
+    if (p.y < 0) p.y = menuCanvas.height; if (p.y > menuCanvas.height) p.y = 0;
+    mCtx.beginPath();
+    mCtx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    mCtx.fillStyle = `rgba(0,230,118,${p.a * 0.5})`;
+    mCtx.fill();
+  }
+  // Connect nearby
+  for (let i = 0; i < menuParticles.length; i++) {
+    for (let j = i+1; j < menuParticles.length; j++) {
+      const d = Math.hypot(menuParticles[i].x - menuParticles[j].x, menuParticles[i].y - menuParticles[j].y);
+      if (d < 100) {
+        mCtx.beginPath();
+        mCtx.moveTo(menuParticles[i].x, menuParticles[i].y);
+        mCtx.lineTo(menuParticles[j].x, menuParticles[j].y);
+        mCtx.strokeStyle = `rgba(0,230,118,${(1 - d/100)*0.15})`;
+        mCtx.stroke();
+      }
+    }
+  }
+  requestAnimationFrame(animMenuBg);
+}
+initMenuBg();
+animMenuBg();
+
+// ════════════════════════════════════════════════════════════
+//  LEVEL SELECT BUILD
+// ════════════════════════════════════════════════════════════
+function buildLevelSelect() {
+  const scroll = document.getElementById('levels-scroll');
+  scroll.innerHTML = '';
+  const completed = Object.keys(Save.data.scores).length;
+  document.getElementById('ls-progress').textContent = `${completed} / 1000`;
+
+  for (let w = 0; w < 10; w++) {
+    const sec = document.createElement('div');
+    sec.className = 'world-section';
+    const lbl = document.createElement('div');
+    lbl.className = 'world-label';
+    lbl.textContent = `World ${w+1}: ${WORLDS[w].name}  (Holes ${w*100+1}–${(w+1)*100})`;
+    sec.appendChild(lbl);
+    const grid = document.createElement('div');
+    grid.className = 'level-grid';
+    for (let i = 0; i < 100; i++) {
+      const idx = w * 100 + i;
+      const n = idx + 1;
+      const cell = document.createElement('div');
+      cell.className = 'level-cell';
+      const unlocked = Save.isUnlocked(n);
+      const comp = Save.isCompleted(n);
+      const score = Save.getScore(n);
+      if (!unlocked) {
+        cell.classList.add('locked');
+        cell.innerHTML = `<span class="lock-ico">🔒</span>`;
+      } else if (comp) {
+        cell.classList.add('completed');
+        const stars = score <= 1 ? '★★★' : score <= 2 ? '★★☆' : score <= 4 ? '★☆☆' : '☆☆☆';
+        cell.innerHTML = `<span class="lc-num">${n}</span><span class="lc-star">${stars}</span>`;
+        cell.addEventListener('click', () => startGame(idx));
+      } else {
+        cell.classList.add(n === Save.data.unlockedUp ? 'current' : 'unlocked');
+        cell.innerHTML = `<span class="lc-num">${n}</span>`;
+        cell.addEventListener('click', () => startGame(idx));
+      }
+      grid.appendChild(cell);
+    }
+    sec.appendChild(grid);
+    scroll.appendChild(sec);
+  }
+
+  // Scroll to current
+  setTimeout(() => {
+    const w = Math.floor((Save.data.unlockedUp - 1) / 100);
+    const sections = scroll.querySelectorAll('.world-section');
+    if (sections[w]) sections[w].scrollIntoView({ behavior:'smooth', block:'start' });
+  }, 100);
+}
+
+// ════════════════════════════════════════════════════════════
+//  SCREEN NAVIGATION
+// ════════════════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+document.getElementById('btn-play').addEventListener('click', () => {
+  startGame(Save.data.unlockedUp - 1);
+});
+document.getElementById('btn-levels').addEventListener('click', () => {
+  buildLevelSelect(); showScreen('screen-levels');
+});
+document.getElementById('btn-howto').addEventListener('click', () => showScreen('screen-howto'));
+document.getElementById('ls-back').addEventListener('click', () => showScreen('screen-menu'));
+document.getElementById('howto-back').addEventListener('click', () => showScreen('screen-menu'));
+document.getElementById('menu-back-btn').addEventListener('click', () => { cleanupLevel(); showScreen('screen-menu'); });
+document.getElementById('hc-menu').addEventListener('click', () => { cleanupLevel(); showScreen('screen-menu'); });
+document.getElementById('ac-main-btn').addEventListener('click', () => { cleanupLevel(); showScreen('screen-menu'); });
+
+// ════════════════════════════════════════════════════════════
+//  THREE.JS GAME ENGINE
+// ════════════════════════════════════════════════════════════
+let renderer, scene, camera, world;
+let ballMesh, ballBody, holeMesh, flagMesh;
+let levelObjs = [];
+let currentLevelIdx = 0;
+let shots = 0;
+let isDragging = false, dragStart = {x:0,y:0}, dragCurrent = {x:0,y:0};
+let power = 0;
+let isAiming = false;
+let ballMoving = false;
+let levelComplete = false;
+let powerInterval = null;
+let windVec = {x:0,z:0};
+let arrowCtx, arrowCanvas;
+let animID = null;
+let engineReady = false;
+let lastTime = 0;
+
+const BALL_R = 0.22;
+const HOLE_R = 0.42;
+const CAM_OFFSET = new THREE.Vector3(0, 7, 11);
+const camTarget = new THREE.Vector3();
+const camPos = new THREE.Vector3();
+
+function initEngine() {
+  if (engineReady) return;
+  const canvas = document.getElementById('game-canvas');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+
+  arrowCanvas = document.getElementById('arrow-canvas');
+  arrowCtx = arrowCanvas.getContext('2d');
+
+  camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+  scene = new THREE.Scene();
+
+  world = new CANNON.World({ gravity: new CANNON.Vec3(0, -12, 0) });
+  world.broadphase = new CANNON.SAPBroadphase(world);
+  world.allowSleep = true;
+
+  setupGameEvents();
+  resizeEngine();
+  engineReady = true;
+}
+
+function resizeEngine() {
+  const W = window.innerWidth, H = window.innerHeight;
+  renderer.setSize(W, H);
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  arrowCanvas.width = W;
+  arrowCanvas.height = H;
+}
+
+function startGame(idx) {
+  showScreen('screen-game');
+  initEngine();
+  resizeEngine();
+  currentLevelIdx = idx;
+  loadLevel(idx);
+  if (!animID) gameLoop();
+}
+
+function cleanupLevel() {
+  if (animID) { cancelAnimationFrame(animID); animID = null; }
+  if (scene) { while(scene.children.length) scene.remove(scene.children[0]); }
+  if (world) {
+    for (const b of [...world.bodies]) world.removeBody(b);
+  }
+  levelObjs = [];
+  ballMesh = ballBody = holeMesh = flagMesh = null;
+  levelComplete = false; ballMoving = false; isDragging = false;
+  if (powerInterval) { clearInterval(powerInterval); powerInterval = null; }
+  if (arrowCtx) arrowCtx.clearRect(0, 0, arrowCanvas.width, arrowCanvas.height);
+  document.getElementById('hole-complete').classList.remove('show');
+  document.getElementById('all-clear').classList.remove('show');
+  document.getElementById('power-container').classList.remove('visible');
+}
+
+function loadLevel(idx) {
+  // Clear old
+  cleanupLevel();
+  if (!animID) gameLoop(); // restart loop
+
+  const lvl = generateLevel(idx);
+  windVec = { ...lvl.wind };
+  shots = 0; levelComplete = false; ballMoving = false;
+
+  // UI
+  document.getElementById('ui-level').textContent = lvl.n;
+  document.getElementById('ui-par').textContent = lvl.par;
+  document.getElementById('ui-shots').textContent = '0';
+  document.getElementById('hole-name-bar').textContent = lvl.name;
+  document.getElementById('wb-name').textContent = lvl.world.name;
+  document.getElementById('hole-complete').classList.remove('show');
+  document.getElementById('all-clear').classList.remove('show');
+  updateWindUI(windVec);
+
+  // Scene bg & fog
+  scene.background = new THREE.Color(lvl.world.sky);
+  scene.fog = new THREE.Fog(lvl.world.sky, 35, 90);
+
+  // Lights
+  const amb = new THREE.AmbientLight(0x88cc88, 0.5); scene.add(amb);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+  sun.position.set(10,20,10); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-35; sun.shadow.camera.right=35;
+  sun.shadow.camera.top=35;   sun.shadow.camera.bottom=-35;
+  sun.shadow.camera.far=80;   sun.shadow.bias=-0.001;
+  scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0x226622,0x112211,0.35));
+
+  // Stars
+  addStars(lvl.world.sky);
+
+  // Build
+  buildFloor(lvl);
+  buildBoundaryWalls(lvl);
+  lvl.walls.forEach(w => addWall(w, lvl.world.wallColor));
+  lvl.obstacles.forEach(o => addObstacle(o, lvl.world.obstColor));
+  addHole(lvl.holePos, lvl.world.floorColor);
+  addBall(lvl.ballStart);
+
+  // Init cam pos
+  camTarget.set(lvl.ballStart.x, 0, lvl.ballStart.z);
+  camPos.copy(camTarget).add(CAM_OFFSET);
+  camera.position.copy(camPos);
+  camera.lookAt(camTarget);
+}
+
+// ── CONSTRUCTION ──────────────────────────────────────────
+function addStars(skyColor) {
+  const geo = new THREE.BufferGeometry();
+  const v = [];
+  for (let i=0;i<600;i++) v.push((Math.random()-.5)*200, 15+Math.random()*60, (Math.random()-.5)*200);
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(v,3));
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({color:0xffffff,size:0.14,transparent:true,opacity:0.55})));
+}
+
+function buildFloor(lvl) {
+  const {w:fw, d:fd} = lvl.floor;
+  const {x:ox, z:oz} = lvl.floorOffset;
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(fw, 0.4, fd),
+    new THREE.MeshLambertMaterial({color: lvl.world.floorColor})
+  );
+  mesh.position.set(ox, -0.2, oz); mesh.receiveShadow=true; scene.add(mesh);
+
+  // Grid
+  const lm = new THREE.LineBasicMaterial({color: new THREE.Color(lvl.world.floorColor).multiplyScalar(1.3), transparent:true, opacity:0.5});
+  for (let xi=-fw/2; xi<=fw/2; xi+=2) {
+    const pts=[new THREE.Vector3(ox+xi,0.01,oz-fd/2),new THREE.Vector3(ox+xi,0.01,oz+fd/2)];
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lm));
+  }
+  for (let zi=-fd/2; zi<=fd/2; zi+=2) {
+    const pts=[new THREE.Vector3(ox-fw/2,0.01,oz+zi),new THREE.Vector3(ox+fw/2,0.01,oz+zi)];
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lm));
+  }
+
+  const body = new CANNON.Body({mass:0, material:new CANNON.Material({friction:0.45,restitution:0.25})});
+  body.addShape(new CANNON.Box(new CANNON.Vec3(fw/2,0.2,fd/2)));
+  body.position.set(ox,-0.2,oz);
+  world.addBody(body);
+  levelObjs.push({mesh,body});
+}
+
+function buildBoundaryWalls(lvl) {
+  const {w:fw,d:fd}=lvl.floor, {x:ox,z:oz}=lvl.floorOffset;
+  const h=1.1, wm=new CANNON.Material({friction:0.1,restitution:0.65});
+  const mat=new THREE.MeshLambertMaterial({color: new THREE.Color(lvl.world.floorColor).multiplyScalar(0.6)});
+  [
+    {pos:[ox,h/2,oz-fd/2],size:[fw/2,h/2,0.2]},
+    {pos:[ox,h/2,oz+fd/2],size:[fw/2,h/2,0.2]},
+    {pos:[ox-fw/2,h/2,oz],size:[0.2,h/2,fd/2]},
+    {pos:[ox+fw/2,h/2,oz],size:[0.2,h/2,fd/2]}
+  ].forEach(d=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(d.size[0]*2,d.size[1]*2,d.size[2]*2),mat);
+    m.position.set(...d.pos); m.castShadow=true; scene.add(m);
+    const b=new CANNON.Body({mass:0,material:wm});
+    b.addShape(new CANNON.Box(new CANNON.Vec3(...d.size)));
+    b.position.set(...d.pos); world.addBody(b);
+    levelObjs.push({mesh:m,body:b});
+  });
+}
+
+function addWall(w, color) {
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w.w,w.h,w.d),new THREE.MeshLambertMaterial({color}));
+  mesh.position.set(w.x,w.h/2,w.z); mesh.castShadow=true; scene.add(mesh);
+  const body=new CANNON.Body({mass:0,material:new CANNON.Material({friction:0.1,restitution:0.6})});
+  body.addShape(new CANNON.Box(new CANNON.Vec3(w.w/2,w.h/2,w.d/2)));
+  body.position.set(w.x,w.h/2,w.z); world.addBody(body);
+  levelObjs.push({mesh,body});
+}
+
+function addObstacle(o, color) {
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r,1.1,16),new THREE.MeshLambertMaterial({color}));
+  mesh.position.set(o.x,0.55,o.z); mesh.castShadow=true; scene.add(mesh);
+  const body=new CANNON.Body({mass:0,material:new CANNON.Material({friction:0.1,restitution:0.7})});
+  body.addShape(new CANNON.Cylinder(o.r,o.r,1.1,12));
+  body.position.set(o.x,0.55,o.z); world.addBody(body);
+  levelObjs.push({mesh,body});
+}
+
+function addHole(pos) {
+  holeMesh = new THREE.Mesh(new THREE.CircleGeometry(HOLE_R,32),new THREE.MeshBasicMaterial({color:0x040404}));
+  holeMesh.rotation.x=-Math.PI/2; holeMesh.position.set(pos.x,0.006,pos.z); scene.add(holeMesh);
+  const rim=new THREE.Mesh(new THREE.RingGeometry(HOLE_R,HOLE_R+0.09,32),new THREE.MeshBasicMaterial({color:0xffd700,side:THREE.DoubleSide}));
+  rim.rotation.x=-Math.PI/2; rim.position.set(pos.x,0.007,pos.z); scene.add(rim);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,2.4,8),new THREE.MeshLambertMaterial({color:0xdddddd}));
+  flagMesh=pole; pole.position.set(pos.x,1.2,pos.z); scene.add(pole);
+  const flag=new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.32),new THREE.MeshLambertMaterial({color:0xff2222,side:THREE.DoubleSide}));
+  flag.position.set(pos.x+0.3,2.18,pos.z); scene.add(flag);
+  levelObjs.push({mesh:rim},{mesh:flag});
+}
+
+function addBall(pos) {
+  const geo=new THREE.SphereGeometry(BALL_R,20,20);
+  const mat=new THREE.MeshPhongMaterial({color:0xffffff,shininess:130,specular:0x888888});
+  ballMesh=new THREE.Mesh(geo,mat); ballMesh.castShadow=true;
+  ballMesh.position.set(pos.x,BALL_R,pos.z); scene.add(ballMesh);
+
+  const stripe=new THREE.Mesh(new THREE.TorusGeometry(BALL_R,0.028,8,24),new THREE.MeshPhongMaterial({color:0xff4444}));
+  ballMesh.add(stripe);
+
+  const shd=new THREE.Mesh(new THREE.CircleGeometry(BALL_R*1.3,16),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.3}));
+  shd.rotation.x=-Math.PI/2; shd.position.set(pos.x,0.003,pos.z); scene.add(shd);
+  ballMesh.userData.shadow=shd; levelObjs.push({mesh:shd});
+
+  const bm=new CANNON.Material({friction:0.45,restitution:0.32});
+  ballBody=new CANNON.Body({mass:0.1,material:bm,linearDamping:0.55,angularDamping:0.65});
+  ballBody.addShape(new CANNON.Sphere(BALL_R));
+  ballBody.position.set(pos.x,BALL_R,pos.z);
+  ballBody.allowSleep=true; ballBody.sleepSpeedLimit=0.1; ballBody.sleepTimeLimit=0.3;
+  world.addBody(ballBody);
+}
+
+// ── SHOOT ──────────────────────────────────────────────────
+function shoot(dx, dz, pwr) {
+  if (ballMoving || levelComplete) return;
+  shots++;
+  document.getElementById('ui-shots').textContent = shots;
+  ballBody.wakeUp();
+  const f = pwr * 18;
+  ballBody.velocity.set(dx*f + windVec.x, 0.18, dz*f + windVec.z);
+  ballBody.angularVelocity.set(0,0,0);
+  ballMoving = true;
+}
+
+// ── CAMERA ────────────────────────────────────────────────
+function updateCamera() {
+  if (!ballMesh) return;
+  const bp = ballMesh.position;
+  camTarget.lerp(new THREE.Vector3(bp.x,0,bp.z), 0.07);
+  camPos.lerp(camTarget.clone().add(CAM_OFFSET), 0.055);
+  camera.position.copy(camPos);
+  camera.lookAt(camTarget.x, 0.5, camTarget.z);
+}
+
+// ── DRAG / AIM ────────────────────────────────────────────
+function getEvPos(e) { return e.touches ? {x:e.touches[0].clientX,y:e.touches[0].clientY} : {x:e.clientX,y:e.clientY}; }
+
+function onPD(e) {
+  if (ballMoving||levelComplete) return;
+  const p=getEvPos(e); isDragging=true; isAiming=true;
+  dragStart={...p}; dragCurrent={...p};
+  startPower();
+}
+function onPM(e) {
+  if (!isDragging) return;
+  dragCurrent=getEvPos(e);
+  drawArrow();
+  updatePowerBar();
+}
+function onPU(e) {
+  if (!isDragging) return;
+  isDragging=false; isAiming=false;
+  stopPower();
+  document.getElementById('power-container').classList.remove('visible');
+  clearArrow();
+  const dx=dragStart.x-dragCurrent.x, dy=dragStart.y-dragCurrent.y;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  if (dist<8) return;
+  shoot(dx/dist, dy/dist, Math.min(dist/120,1));
+  document.getElementById('power-fill').style.width='0%';
+}
+
+let pwrDir=1;
+function startPower() {
+  power=0; pwrDir=1;
+  document.getElementById('power-container').classList.add('visible');
+  powerInterval=setInterval(()=>{
+    power+=0.025*pwrDir;
+    if(power>=1){power=1;pwrDir=-1;} if(power<=0){power=0;pwrDir=1;}
+    document.getElementById('power-fill').style.width=(power*100)+'%';
+  },30);
+}
+function stopPower(){ clearInterval(powerInterval); powerInterval=null; }
+function updatePowerBar(){
+  const dx=dragStart.x-dragCurrent.x,dy=dragStart.y-dragCurrent.y;
+  document.getElementById('power-fill').style.width=(Math.min(Math.sqrt(dx*dx+dy*dy)/120,1)*100)+'%';
+}
+
+function drawArrow() {
+  arrowCtx.clearRect(0,0,arrowCanvas.width,arrowCanvas.height);
+  if (!ballMesh) return;
+  const bp=ballMesh.position.clone().project(camera);
+  const sx=(bp.x*.5+.5)*arrowCanvas.width, sy=(-bp.y*.5+.5)*arrowCanvas.height;
+  const dx=dragStart.x-dragCurrent.x, dy=dragStart.y-dragCurrent.y;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  if (dist<5) return;
+  const nx=dx/dist,ny=dy/dist,len=Math.min(dist*1.2,150);
+  const ex=sx+nx*len, ey=sy+ny*len;
+  arrowCtx.save();
+  arrowCtx.setLineDash([9,6]);
+  arrowCtx.strokeStyle='rgba(255,255,255,0.75)';
+  arrowCtx.lineWidth=2.5;
+  arrowCtx.beginPath(); arrowCtx.moveTo(sx,sy); arrowCtx.lineTo(ex,ey); arrowCtx.stroke();
+  arrowCtx.setLineDash([]);
+  const a=Math.atan2(ey-sy,ex-sx);
+  arrowCtx.fillStyle='rgba(255,220,50,0.95)';
+  arrowCtx.beginPath();
+  arrowCtx.moveTo(ex,ey);
+  arrowCtx.lineTo(ex-15*Math.cos(a-.4),ey-15*Math.sin(a-.4));
+  arrowCtx.lineTo(ex-15*Math.cos(a+.4),ey-15*Math.sin(a+.4));
+  arrowCtx.closePath(); arrowCtx.fill();
+  arrowCtx.restore();
+}
+function clearArrow(){ if(arrowCtx) arrowCtx.clearRect(0,0,arrowCanvas.width,arrowCanvas.height); }
+
+// ── WIND UI ──────────────────────────────────────────────
+function updateWindUI(w) {
+  const spd=Math.round(Math.sqrt(w.x*w.x+w.z*w.z)*10);
+  document.getElementById('wind-speed').textContent=spd+' mph';
+  document.getElementById('wind-arrow').style.transform=`rotate(${Math.atan2(w.z,w.x)*180/Math.PI}deg)`;
+  document.getElementById('wind-arrow').textContent=spd>0?'→':'—';
+}
+
+// ── HOLE / FALL CHECK ─────────────────────────────────────
+function checkHole() {
+  const lvl=generateLevel(currentLevelIdx);
+  const bp=ballBody.position;
+  const dx=bp.x-lvl.holePos.x, dz=bp.z-lvl.holePos.z;
+  if (Math.sqrt(dx*dx+dz*dz)<HOLE_R*1.15 && ballBody.velocity.length()<4.5) onHoleIn();
+}
+
+function onHoleIn() {
+  if (levelComplete) return;
+  levelComplete=true;
+  ballBody.velocity.set(0,0,0); ballBody.angularVelocity.set(0,0,0);
+
+  const lvl=generateLevel(currentLevelIdx);
+  const par=lvl.par, diff=shots-par;
+  let emoji='⛳', rating='', ratingStr='';
+  if(shots===1){emoji='🌟';rating='HOLE IN ONE!';ratingStr='★★★';}
+  else if(diff<=-2){emoji='🦅';rating='EAGLE!';ratingStr='★★★';}
+  else if(diff===-1){emoji='🐦';rating='BIRDIE!';ratingStr='★★☆';}
+  else if(diff===0){emoji='✅';rating='PAR';ratingStr='★★☆';}
+  else if(diff===1){emoji='😅';rating='BOGEY';ratingStr='★☆☆';}
+  else{emoji='😬';rating=`+${diff}`;ratingStr='☆☆☆';}
+
+  Save.setScore(lvl.n, shots);
+  Save.unlock(lvl.n + 1);
+
+  document.getElementById('hc-emoji').textContent=emoji;
+  document.getElementById('hc-title').textContent=rating;
+  document.getElementById('hc-score').textContent=`${shots} shot${shots>1?'s':''} · Par ${par}`;
+  document.getElementById('hc-rating').textContent=ratingStr;
+
+  const isLast = currentLevelIdx >= 999;
+  document.getElementById('hc-next').style.display = isLast ? 'none' : '';
+
+  setTimeout(()=>{ document.getElementById('hole-complete').classList.add('show'); }, 650);
+
+  if (isLast) {
+    setTimeout(()=>{
+      document.getElementById('all-clear').classList.add('show');
+      document.getElementById('ac-sub').textContent=`Total shots: ${Object.values(Save.data.scores).reduce((a,b)=>a+b,0)}`;
+    }, 1400);
+  }
+}
+
+function checkFall() {
+  if (ballBody.position.y < -4) {
+    const lvl=generateLevel(currentLevelIdx);
+    ballBody.velocity.set(0,0,0); ballBody.angularVelocity.set(0,0,0);
+    ballBody.position.set(lvl.ballStart.x,BALL_R,lvl.ballStart.z);
+    ballMoving=false; shots++;
+    document.getElementById('ui-shots').textContent=shots;
+  }
+}
+
+// ── EVENTS ───────────────────────────────────────────────
+function setupGameEvents() {
+  const cv=renderer.domElement;
+  cv.addEventListener('mousedown',onPD);
+  cv.addEventListener('mousemove',onPM);
+  cv.addEventListener('mouseup',onPU);
+  cv.addEventListener('touchstart',e=>{e.preventDefault();onPD(e);},{passive:false});
+  cv.addEventListener('touchmove', e=>{e.preventDefault();onPM(e);},{passive:false});
+  cv.addEventListener('touchend',  e=>{e.preventDefault();onPU(e);},{passive:false});
+
+  window.addEventListener('resize',()=>{ if(engineReady) resizeEngine(); });
+
+  document.getElementById('restart-btn').addEventListener('click',()=>loadLevel(currentLevelIdx));
+}
+
+document.getElementById('hc-next').addEventListener('click', ()=>{
+  document.getElementById('hole-complete').classList.remove('show');
+  const next = currentLevelIdx + 1;
+  if (next < 1000) { currentLevelIdx = next; loadLevel(next); }
+});
+
+// ── GAME LOOP ─────────────────────────────────────────────
+function gameLoop(time=0) {
+  animID = requestAnimationFrame(gameLoop);
+  const dt=Math.min((time-lastTime)/1000,0.05); lastTime=time;
+  if (!levelComplete && ballBody) {
+    world.step(1/60,dt,3);
+    ballMesh.position.copy(ballBody.position);
+    ballMesh.quaternion.copy(ballBody.quaternion);
+    if (ballMesh.userData.shadow) {
+      ballMesh.userData.shadow.position.x=ballBody.position.x;
+      ballMesh.userData.shadow.position.z=ballBody.position.z;
+    }
+    if (ballMoving && ballBody.velocity.length()<0.08) ballMoving=false;
+    checkHole(); checkFall();
+  }
+  if (flagMesh) flagMesh.rotation.y=Math.sin(time*0.002)*0.09;
+  updateCamera();
+  renderer.render(scene,camera);
+}
+
+// Resize on window change when game is active
+window.addEventListener('resize',()=>{ if(engineReady) resizeEngine(); initMenuBg(); });
+
+// ════════════════════════════════════════════════════════════
+//  SHOW MENU ON START
+// ════════════════════════════════════════════════════════════
+showScreen('screen-menu');
+</script>
+</body>
+</html>
